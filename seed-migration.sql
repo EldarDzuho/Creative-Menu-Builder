@@ -1,0 +1,492 @@
+-- ============================================================
+-- Creative Menu Builder — Seed Migration
+-- Seeds: (1) Admin user via Supabase Auth + public.users
+--        (2) All UI translation strings (142 keys × 2 languages)
+--
+-- NOTE: Templates and menu presets are already seeded in
+--       initial-migration.sql — this file only adds what's missing.
+--
+-- Run this AFTER initial-migration.sql and rls-migration.sql.
+-- ============================================================
+
+BEGIN;
+
+-- ────────────────────────────────────────────────────────────
+-- 1. ADMIN USER  (Supabase Auth + public.users)
+-- ────────────────────────────────────────────────────────────
+-- We use a fixed UUID so both auth.users and public.users
+-- reference the same id.
+DO $$
+DECLARE
+    admin_uid UUID := gen_random_uuid();
+BEGIN
+    -- 1a. Insert into Supabase Auth
+    INSERT INTO auth.users (
+        instance_id,
+        id,
+        aud,
+        role,
+        email,
+        encrypted_password,
+        email_confirmed_at,
+        created_at,
+        updated_at,
+        confirmation_token,
+        recovery_token,
+        email_change_token_new,
+        email_change,
+        raw_app_meta_data,
+        raw_user_meta_data
+    ) VALUES (
+        '00000000-0000-0000-0000-000000000000',
+        admin_uid,
+        'authenticated',
+        'authenticated',
+        'eldardzuho2000@gmail.com',
+        crypt('Eldar123', gen_salt('bf')),
+        NOW(),
+        NOW(),
+        NOW(),
+        '',
+        '',
+        '',
+        '',
+        '{"provider":"email","providers":["email"]}',
+        '{"full_name":"Eldar"}'
+    );
+
+    -- 1b. Insert identity (required for email/password login)
+    INSERT INTO auth.identities (
+        id,
+        user_id,
+        provider_id,
+        identity_data,
+        provider,
+        last_sign_in_at,
+        created_at,
+        updated_at
+    ) VALUES (
+        admin_uid,
+        admin_uid,
+        'eldardzuho2000@gmail.com',
+        jsonb_build_object('sub', admin_uid::text, 'email', 'eldardzuho2000@gmail.com'),
+        'email',
+        NOW(),
+        NOW(),
+        NOW()
+    );
+
+    -- 1c. Insert into public.users with administrator role
+    INSERT INTO users (
+        id,
+        email,
+        password_hash,
+        full_name,
+        preferred_language,
+        role
+    ) VALUES (
+        admin_uid,
+        'eldardzuho2000@gmail.com',
+        'MANAGED_BY_SUPABASE_AUTH',
+        'Eldar',
+        'bs',
+        'administrator'
+    );
+END $$;
+
+
+-- ────────────────────────────────────────────────────────────
+-- 2. TRANSLATIONS  (142 keys × 2 languages = 284 rows)
+-- ────────────────────────────────────────────────────────────
+-- Using ON CONFLICT to make re-runs safe.
+INSERT INTO translations (key, language, value) VALUES
+-- === TopBar ===
+('file',                'en', 'File'),
+('file',                'bs', 'Datoteka'),
+('newProject',          'en', 'New project'),
+('newProject',          'bs', 'Novi projekat'),
+('importJson',          'en', 'Import JSON'),
+('importJson',          'bs', 'Uvezi JSON'),
+('exportJson',          'en', 'Export JSON'),
+('exportJson',          'bs', 'Izvezi JSON'),
+('savedAutomatically',  'en', 'Saved automatically'),
+('savedAutomatically',  'bs', 'Automatski sačuvano'),
+('undoTooltip',         'en', 'Undo (Ctrl+Z)'),
+('undoTooltip',         'bs', 'Poništi (Ctrl+Z)'),
+('redoTooltip',         'en', 'Redo (Ctrl+Shift+Z)'),
+('redoTooltip',         'bs', 'Ponovi (Ctrl+Shift+Z)'),
+('projectName',         'en', 'Project name'),
+('projectName',         'bs', 'Naziv projekta'),
+('zoomOut',             'en', 'Zoom out'),
+('zoomOut',             'bs', 'Umanji'),
+('zoomIn',              'en', 'Zoom in'),
+('zoomIn',              'bs', 'Uvećaj'),
+('toggleProperties',    'en', 'Toggle properties panel'),
+('toggleProperties',    'bs', 'Prikaži/sakrij panel svojstava'),
+('previewPresentation', 'en', 'Preview presentation'),
+('previewPresentation', 'bs', 'Pregled prezentacije'),
+('preview',             'en', 'Preview'),
+('preview',             'bs', 'Pregled'),
+('share',               'en', 'Share'),
+('share',               'bs', 'Podijeli'),
+('invalidProjectFile',  'en', 'Invalid project file'),
+('invalidProjectFile',  'bs', 'Nevažeća projektna datoteka'),
+('failedToParseJson',   'en', 'Failed to parse JSON file'),
+('failedToParseJson',   'bs', 'Greška pri čitanju JSON datoteke'),
+
+-- === Canvas ===
+('noPages',             'en', 'No pages'),
+('noPages',             'bs', 'Nema stranica'),
+('createFirstPage',     'en', 'Create your first page from the left panel'),
+('createFirstPage',     'bs', 'Kreirajte prvu stranicu iz lijevog panela'),
+('locked',              'en', 'Locked'),
+('locked',              'bs', 'Zaključano'),
+('addPage',             'en', 'Add page'),
+('addPage',             'bs', 'Dodaj stranicu'),
+('pageCount',           'en', 'page(s)'),
+('pageCount',           'bs', 'stranica'),
+
+-- === RightSidebar ===
+('selectElement',       'en', 'Select an element to edit its properties'),
+('selectElement',       'bs', 'Odaberite element za uređivanje svojstava'),
+('elementNotFound',     'en', 'Element not found'),
+('elementNotFound',     'bs', 'Element nije pronađen'),
+('properties',          'en', 'Properties'),
+('properties',          'bs', 'Svojstva'),
+('selected',            'en', 'selected'),
+('selected',            'bs', 'odabrano'),
+('x',                   'en', 'X'),
+('x',                   'bs', 'X'),
+('y',                   'en', 'Y'),
+('y',                   'bs', 'Y'),
+('w',                   'en', 'W'),
+('w',                   'bs', 'Š'),
+('h',                   'en', 'H'),
+('h',                   'bs', 'V'),
+('rotation',            'en', 'Rotation'),
+('rotation',            'bs', 'Rotacija'),
+('lock',                'en', 'Lock'),
+('lock',                'bs', 'Zaključaj'),
+('hidden',              'en', 'Hidden'),
+('hidden',              'bs', 'Skriveno'),
+('visible',             'en', 'Visible'),
+('visible',             'bs', 'Vidljivo'),
+('back',                'en', 'Back'),
+('back',                'bs', 'Pozadi'),
+('sendToBack',          'en', 'Send to back'),
+('sendToBack',          'bs', 'Pošalji na pozadinu'),
+('bwd',                 'en', 'Bwd'),
+('bwd',                 'bs', 'Nazad'),
+('sendBackward',        'en', 'Send backward'),
+('sendBackward',        'bs', 'Pomakni nazad'),
+('fwd',                 'en', 'Fwd'),
+('fwd',                 'bs', 'Naprijed'),
+('bringForward',        'en', 'Bring forward'),
+('bringForward',        'bs', 'Pomakni naprijed'),
+('front',               'en', 'Front'),
+('front',               'bs', 'Ispred'),
+('bringToFront',        'en', 'Bring to front'),
+('bringToFront',        'bs', 'Dovedi na vrh'),
+('duplicate',           'en', 'Duplicate'),
+('duplicate',           'bs', 'Dupliraj'),
+('delete_',             'en', 'Delete'),
+('delete_',             'bs', 'Obriši'),
+
+-- === Text Properties ===
+('text',                'en', 'Text'),
+('text',                'bs', 'Tekst'),
+('fontSize',            'en', 'Font Size'),
+('fontSize',            'bs', 'Veličina fonta'),
+('fontWeight',          'en', 'Font Weight'),
+('fontWeight',          'bs', 'Debljina fonta'),
+('light',               'en', 'Light'),
+('light',               'bs', 'Tanko'),
+('regular',             'en', 'Regular'),
+('regular',             'bs', 'Obično'),
+('medium',              'en', 'Medium'),
+('medium',              'bs', 'Srednje'),
+('semibold',            'en', 'Semibold'),
+('semibold',            'bs', 'Polumasno'),
+('bold',                'en', 'Bold'),
+('bold',                'bs', 'Masno'),
+('black',               'en', 'Black'),
+('black',               'bs', 'Crno'),
+('color',               'en', 'Color'),
+('color',               'bs', 'Boja'),
+('align',               'en', 'Align'),
+('align',               'bs', 'Poravnanje'),
+('left',                'en', 'Left'),
+('left',                'bs', 'Lijevo'),
+('center',              'en', 'Center'),
+('center',              'bs', 'Centar'),
+('right',               'en', 'Right'),
+('right',               'bs', 'Desno'),
+('lineHeight',          'en', 'Line Height'),
+('lineHeight',          'bs', 'Visina reda'),
+
+-- === Image Properties ===
+('replaceImage',        'en', 'Replace Image'),
+('replaceImage',        'bs', 'Zamijeni sliku'),
+('objectFit',           'en', 'Object Fit'),
+('objectFit',           'bs', 'Uklapanje objekta'),
+('cover',               'en', 'Cover'),
+('cover',               'bs', 'Pokrij'),
+('contain',             'en', 'Contain'),
+('contain',             'bs', 'Uklopi'),
+
+-- === Shape Properties ===
+('shape',               'en', 'Shape'),
+('shape',               'bs', 'Oblik'),
+('rectangle',           'en', 'Rectangle'),
+('rectangle',           'bs', 'Pravougaonik'),
+('circle',              'en', 'Circle'),
+('circle',              'bs', 'Krug'),
+('line',                'en', 'Line'),
+('line',                'bs', 'Linija'),
+('fill',                'en', 'Fill'),
+('fill',                'bs', 'Ispuna'),
+('stroke',              'en', 'Stroke'),
+('stroke',              'bs', 'Okvir'),
+('strokeWidth',         'en', 'Stroke Width'),
+('strokeWidth',         'bs', 'Debljina okvira'),
+('cornerRadius',        'en', 'Corner Radius'),
+('cornerRadius',        'bs', 'Radijus ugla'),
+
+-- === SVG Properties ===
+('fillOverride',        'en', 'Fill Override'),
+('fillOverride',        'bs', 'Zamjena ispune'),
+('svgMarkup',           'en', 'SVG markup'),
+('svgMarkup',           'bs', 'SVG oznake'),
+('chars',               'en', 'chars'),
+('chars',               'bs', 'znakova'),
+
+-- === Menu Properties ===
+('useMenuPanel',        'en', 'Use the Menu panel to edit menu content, categories and items.'),
+('useMenuPanel',        'bs', 'Koristite Meni panel za uređivanje sadržaja menija, kategorija i stavki.'),
+('categories',          'en', 'categories'),
+('categories',          'bs', 'kategorija'),
+('items',               'en', 'items'),
+('items',               'bs', 'stavki'),
+
+-- === SidePanel ===
+('closePanel',          'en', 'Close panel'),
+('closePanel',          'bs', 'Zatvori panel'),
+
+-- === IconRail ===
+('design',              'en', 'Design'),
+('design',              'bs', 'Dizajn'),
+('elements',            'en', 'Elements'),
+('elements',            'bs', 'Elementi'),
+('textNav',             'en', 'Text'),
+('textNav',             'bs', 'Tekst'),
+('uploads',             'en', 'Uploads'),
+('uploads',             'bs', 'Dodaci'),
+('background',          'en', 'Background'),
+('background',          'bs', 'Pozadina'),
+('pages',               'en', 'Pages'),
+('pages',               'bs', 'Stranice'),
+('menu',                'en', 'Menu'),
+('menu',                'bs', 'Meni'),
+
+-- === PreviewOverlay ===
+('exitPreview',         'en', 'Exit preview (Esc)'),
+('exitPreview',         'bs', 'Zatvori pregled (Esc)'),
+
+-- === BackgroundPanel ===
+('pageBackground',      'en', 'Page Background'),
+('pageBackground',      'bs', 'Pozadina stranice'),
+('colorTab',            'en', 'color'),
+('colorTab',            'bs', 'boja'),
+('gradientTab',         'en', 'gradient'),
+('gradientTab',         'bs', 'gradijent'),
+('imageTab',            'en', 'image'),
+('imageTab',            'bs', 'slika'),
+('presets',             'en', 'Presets'),
+('presets',             'bs', 'Predlošci'),
+('from',                'en', 'From'),
+('from',                'bs', 'Od'),
+('to',                  'en', 'To'),
+('to',                  'bs', 'Do'),
+('angle',               'en', 'Angle'),
+('angle',               'bs', 'Ugao'),
+('changeImage',         'en', 'Change Image'),
+('changeImage',         'bs', 'Promijeni sliku'),
+('fit',                 'en', 'Fit'),
+('fit',                 'bs', 'Uklapanje'),
+('fillOption',          'en', 'Fill'),
+('fillOption',          'bs', 'Ispuni'),
+('opacity',             'en', 'Opacity'),
+('opacity',             'bs', 'Prozirnost'),
+('backgroundPreview',   'en', 'Background preview'),
+('backgroundPreview',   'bs', 'Pregled pozadine'),
+
+-- === DesignPanel ===
+('addA4Page',           'en', '+ Add A4 Page'),
+('addA4Page',           'bs', '+ Dodaj A4 stranicu'),
+('rename',              'en', 'Rename'),
+('rename',              'bs', 'Preimenuj'),
+('moveUp',              'en', 'Move up'),
+('moveUp',              'bs', 'Pomakni gore'),
+('moveDown',            'en', 'Move down'),
+('moveDown',            'bs', 'Pomakni dolje'),
+
+-- === ElementsPanel ===
+('searchElements',      'en', 'Search elements'),
+('searchElements',      'bs', 'Pretraži elemente'),
+('square',              'en', 'Square'),
+('square',              'bs', 'Kvadrat'),
+('shapes',              'en', 'Shapes'),
+('shapes',              'bs', 'Oblici'),
+('roundedRect',         'en', 'Rounded Rect'),
+('roundedRect',         'bs', 'Zaobljeni pravougaonik'),
+('upload',              'en', 'Upload'),
+('upload',              'bs', 'Otpremi'),
+('photo',               'en', 'Photo'),
+('photo',               'bs', 'Fotografija'),
+('uploadAnImage',       'en', 'Upload an image'),
+('uploadAnImage',       'bs', 'Otpremite sliku'),
+('svg',                 'en', 'SVG'),
+('svg',                 'bs', 'SVG'),
+('importSvgFile',       'en', 'Import SVG file'),
+('importSvgFile',       'bs', 'Uvezite SVG datoteku'),
+
+-- === MenuPanel ===
+('menuComponent',       'en', 'Menu Component'),
+('menuComponent',       'bs', 'Meni komponenta'),
+('addStructuredMenus',  'en', 'Add structured menus to your design'),
+('addStructuredMenus',  'bs', 'Dodajte strukturirane menije u vaš dizajn'),
+('addMenuComponent',    'en', '+ Add Menu Component'),
+('addMenuComponent',    'bs', '+ Dodaj meni komponentu'),
+('restaurantMenu',      'en', 'Restaurant Menu'),
+('restaurantMenu',      'bs', 'Restoranski meni'),
+('restaurantMenuDetail','en', '3 categories · Classic'),
+('restaurantMenuDetail','bs', '3 kategorije · Klasičan'),
+('cafeMenu',            'en', 'Cafe Menu'),
+('cafeMenu',            'bs', 'Kafić meni'),
+('cafeMenuDetail',      'en', '2 categories · Modern'),
+('cafeMenuDetail',      'bs', '2 kategorije · Moderan'),
+('barMenu',             'en', 'Bar Menu'),
+('barMenu',             'bs', 'Bar meni'),
+('barMenuDetail',       'en', '2 categories · Elegant'),
+('barMenuDetail',       'bs', '2 kategorije · Elegantan'),
+('menuTip',             'en', 'Tip: Click on a Menu element on the canvas, then use this panel to edit its categories and items.'),
+('menuTip',             'bs', 'Savjet: Kliknite na Meni element na platnu, zatim koristite ovaj panel za uređivanje kategorija i stavki.'),
+('editMenu',            'en', 'Edit Menu'),
+('editMenu',            'bs', 'Uredi meni'),
+('editingSelectedMenu', 'en', 'Editing selected menu component'),
+('editingSelectedMenu', 'bs', 'Uređivanje odabranog meni elementa'),
+('styleSettings',       'en', 'Style Settings'),
+('styleSettings',       'bs', 'Postavke stila'),
+('currencySymbol',      'en', 'Currency Symbol'),
+('currencySymbol',      'bs', 'Simbol valute'),
+('headingSize',         'en', 'Heading Size'),
+('headingSize',         'bs', 'Veličina naslova'),
+('itemSize',            'en', 'Item Size'),
+('itemSize',            'bs', 'Veličina stavke'),
+('spacing',             'en', 'Spacing'),
+('spacing',             'bs', 'Razmak'),
+('dottedLeaders',       'en', 'Dotted leaders'),
+('dottedLeaders',       'bs', 'Točkaste linije'),
+('newCategory',         'en', 'New Category'),
+('newCategory',         'bs', 'Nova kategorija'),
+('newItem',             'en', 'New Item'),
+('newItem',             'bs', 'Nova stavka'),
+('itemName',            'en', 'Item name'),
+('itemName',            'bs', 'Naziv stavke'),
+('descriptionOptional', 'en', 'Description (optional)'),
+('descriptionOptional', 'bs', 'Opis (opcionalno)'),
+('addItem',             'en', '+ Add Item'),
+('addItem',             'bs', '+ Dodaj stavku'),
+('addCategory',         'en', '+ Add Category'),
+('addCategory',         'bs', '+ Dodaj kategoriju'),
+
+-- === PagesPanel ===
+('current',             'en', 'Current'),
+('current',             'bs', 'Trenutna'),
+('addPageButton',       'en', '+ Add Page'),
+('addPageButton',       'bs', '+ Dodaj stranicu'),
+
+-- === TextPanel ===
+('searchFonts',         'en', 'Search fonts and combinations'),
+('searchFonts',         'bs', 'Pretraži fontove i kombinacije'),
+('addTextBox',          'en', 'Add a text box'),
+('addTextBox',          'bs', 'Dodaj polje za tekst'),
+('defaultTextStyles',   'en', 'Default text styles'),
+('defaultTextStyles',   'bs', 'Podrazumijevani stilovi teksta'),
+('addHeading',          'en', 'Add a heading'),
+('addHeading',          'bs', 'Dodaj naslov'),
+('addSubheading',       'en', 'Add a subheading'),
+('addSubheading',       'bs', 'Dodaj podnaslov'),
+('addBodyText',         'en', 'Add a little bit of body text'),
+('addBodyText',         'bs', 'Dodaj tekst sadržaja'),
+
+-- === UploadsPanel ===
+('searchKeywords',      'en', 'Search keywords, tags, color'),
+('searchKeywords',      'bs', 'Pretraži ključne riječi, oznake, boju'),
+('uploadFiles',         'en', 'Upload files'),
+('uploadFiles',         'bs', 'Otpremi datoteke'),
+('importSvg',           'en', 'Import SVG'),
+('importSvg',           'bs', 'Uvezi SVG'),
+('uploadStoreOrganize', 'en', 'Upload, store and organize'),
+('uploadStoreOrganize', 'bs', 'Otpremite, pohranite i organizirajte'),
+('uploadDescription',   'en', 'Upload any file...'),
+('uploadDescription',   'bs', 'Otpremite bilo koju datoteku...'),
+
+-- === Language ===
+('language',            'en', 'Language'),
+('language',            'bs', 'Jezik'),
+('english',             'en', 'English'),
+('english',             'bs', 'Engleski'),
+('bosnian',             'en', 'Bosnian'),
+('bosnian',             'bs', 'Bosanski'),
+
+-- === Templates Page ===
+('templates',           'en', 'Templates'),
+('templates',           'bs', 'Predlošci'),
+('templatesDescription','en', 'Start from a professionally designed template'),
+('templatesDescription','bs', 'Započnite od profesionalno dizajniranog predloška'),
+('useTemplate',         'en', 'Use Template'),
+('useTemplate',         'bs', 'Koristi predložak'),
+('backToEditor',        'en', 'Back to Editor'),
+('backToEditor',        'bs', 'Nazad na uređivač'),
+('restaurantTemplates', 'en', 'Restaurant Templates'),
+('restaurantTemplates', 'bs', 'Restoranski predlošci'),
+('cafeTemplates',       'en', 'Cafe Templates'),
+('cafeTemplates',       'bs', 'Predlošci za kafiće'),
+('barTemplates',        'en', 'Bar Templates'),
+('barTemplates',        'bs', 'Bar predlošci'),
+
+-- === Template Names & Descriptions ===
+('classicBistro',       'en', 'Classic Bistro'),
+('classicBistro',       'bs', 'Klasični bistro'),
+('classicBistroDesc',   'en', 'Elegant restaurant menu with warm tones'),
+('classicBistroDesc',   'bs', 'Elegantan restoranski meni sa toplim tonovima'),
+('modernGrill',         'en', 'Modern Grill'),
+('modernGrill',         'bs', 'Moderni roštilj'),
+('modernGrillDesc',     'en', 'Bold dark theme for steakhouses and grills'),
+('modernGrillDesc',     'bs', 'Upečatljiva tamna tema za roštiljanice'),
+('italianTrattoria',    'en', 'Italian Trattoria'),
+('italianTrattoria',    'bs', 'Italijanska trattoria'),
+('italianTrattoriaDesc','en', 'Rustic Italian restaurant style'),
+('italianTrattoriaDesc','bs', 'Rustikalni stil italijanskog restorana'),
+('coffeehouse',         'en', 'Coffeehouse'),
+('coffeehouse',         'bs', 'Kafana'),
+('coffeehouseDesc',     'en', 'Cozy coffee shop with pastries'),
+('coffeehouseDesc',     'bs', 'Ugodan kafić sa pecivima'),
+('modernCafe',          'en', 'Modern Café'),
+('modernCafe',          'bs', 'Moderni kafić'),
+('modernCafeDesc',      'en', 'Clean minimal cafe design'),
+('modernCafeDesc',      'bs', 'Čist minimalni dizajn kafića'),
+('cocktailBar',         'en', 'Cocktail Bar'),
+('cocktailBar',         'bs', 'Koktel bar'),
+('cocktailBarDesc',     'en', 'Sophisticated cocktail lounge menu'),
+('cocktailBarDesc',     'bs', 'Sofisticirani meni koktel bara'),
+('wineBar',             'en', 'Wine Bar'),
+('wineBar',             'bs', 'Vinski bar'),
+('wineBarDesc',         'en', 'Elegant wine list presentation'),
+('wineBarDesc',         'bs', 'Elegantna prezentacija vinske karte')
+
+ON CONFLICT (key, language) DO UPDATE SET value = EXCLUDED.value;
+
+
+COMMIT;
